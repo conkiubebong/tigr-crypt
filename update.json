@@ -1,0 +1,10 @@
+{
+  "name": "tigr-crypt",
+  "description": "Unix crypt(3) password hash strings: md5-crypt, sha256-crypt, sha512-crypt, bcrypt, yescrypt verification, constant-time compare",
+  "latest": "",
+  "versions": {},
+  "imports": [
+    "crypt"
+  ],
+  "verified_targets": []
+}
