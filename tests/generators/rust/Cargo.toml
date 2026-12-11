@@ -1,0 +1,6 @@
+[package]
+name = "crypt-check"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+pwhash = "1.0.0"

@@ -1,0 +1,90 @@
+# Blowfish with the "expensive key schedule" of bcrypt (Provos and Mazieres,
+# "A Future-Adaptable Password Scheme", 1999). State: p (18 words) and s (four
+# 256-word boxes stored flat, 1024 words). Words are plain ints below 2**32.
+
+from unixcrypt._bf_tables import BF_P, BF_S0, BF_S1, BF_S2, BF_S3
+
+M32: int = 0xFFFFFFFF
+
+class Blowfish:
+    p: list[int]
+    s: list[int]
+    lr: list[int]
+    pos: list[int]
+
+    def __init__(self) -> None:
+        self.p = []
+        self.s = []
+        self.lr = [0, 0]
+        self.pos = [0]
+        for v in BF_P:
+            self.p.append(v)
+        for v0 in BF_S0:
+            self.s.append(v0)
+        for v1 in BF_S1:
+            self.s.append(v1)
+        for v2 in BF_S2:
+            self.s.append(v2)
+        for v3 in BF_S3:
+            self.s.append(v3)
+
+    # Encrypts the block (lr[0], lr[1]) in place.
+    def encrypt(self) -> None:
+        p = self.p
+        s = self.s
+        xl = self.lr[0] ^ p[0]
+        xr = self.lr[1]
+        i = 1
+        while i < 17:
+            f = ((((s[xl >> 24] + s[256 + ((xl >> 16) & 255)]) & 0xFFFFFFFF) ^ s[512 + ((xl >> 8) & 255)]) + s[768 + (xl & 255)]) & 0xFFFFFFFF
+            xr = xr ^ f ^ p[i]
+            f = ((((s[xr >> 24] + s[256 + ((xr >> 16) & 255)]) & 0xFFFFFFFF) ^ s[512 + ((xr >> 8) & 255)]) + s[768 + (xr & 255)]) & 0xFFFFFFFF
+            xl = xl ^ f ^ p[i + 1]
+            i = i + 2
+        self.lr[0] = xr ^ p[17]
+        self.lr[1] = xl
+
+    # Next 32-bit big-endian word of `data`, cycling; the cursor lives in self.pos[0].
+    def next_word(self, data: list[int]) -> int:
+        w = 0
+        j = self.pos[0]
+        n = len(data)
+        k = 0
+        while k < 4:
+            w = (w << 8) | data[j]
+            j = j + 1
+            if j == n:
+                j = 0
+            k = k + 1
+        self.pos[0] = j
+        return w
+
+    # Key schedule step. With use_salt the salt words are XORed into the
+    # running block (ExpandKey with salt); without it, plain ExpandKey.
+    def expand(self, key: list[int], salt: list[int], use_salt: bool) -> None:
+        self.pos[0] = 0
+        i = 0
+        while i < 18:
+            self.p[i] = self.p[i] ^ self.next_word(key)
+            i = i + 1
+        self.pos[0] = 0
+        self.lr[0] = 0
+        self.lr[1] = 0
+        i = 0
+        while i < 18:
+            if use_salt:
+                self.lr[0] = self.lr[0] ^ self.next_word(salt)
+                self.lr[1] = self.lr[1] ^ self.next_word(salt)
+            self.encrypt()
+            self.p[i] = self.lr[0]
+            self.p[i + 1] = self.lr[1]
+            i = i + 2
+        i = 0
+        while i < 1024:
+            if use_salt:
+                self.lr[0] = self.lr[0] ^ self.next_word(salt)
+                self.lr[1] = self.lr[1] ^ self.next_word(salt)
+            self.encrypt()
+            self.s[i] = self.lr[0]
+            self.s[i + 1] = self.lr[1]
+            i = i + 2

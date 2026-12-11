@@ -1,0 +1,137 @@
+# The two base64 alphabets of crypt(3) strings, and small text helpers.
+#
+#   ITOA64     "./0-9A-Za-z"   md5-crypt, sha-crypt, yescrypt (low bits first)
+#   BCRYPT_B64 "./A-Za-z0-9"   bcrypt (high bits first, like RFC 4648 without padding)
+
+ITOA64: str = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+BCRYPT_B64: str = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+# Index of a character in ITOA64, or -1.
+def itoa64_index(c: str) -> int:
+    o = ord(c)
+    if o == 46:
+        return 0
+    if o == 47:
+        return 1
+    if o >= 48 and o <= 57:
+        return o - 46
+    if o >= 65 and o <= 90:
+        return o - 53
+    if o >= 97 and o <= 122:
+        return o - 59
+    return -1
+
+# Index of a character in BCRYPT_B64, or -1.
+def bcrypt_index(c: str) -> int:
+    o = ord(c)
+    if o == 46:
+        return 0
+    if o == 47:
+        return 1
+    if o >= 65 and o <= 90:
+        return o - 63
+    if o >= 97 and o <= 122:
+        return o - 69
+    if o >= 48 and o <= 57:
+        return o + 6
+    return -1
+
+# Appends n characters of the 24-bit group (b2, b1, b0), low 6 bits first.
+def b64_from_24(b2: int, b1: int, b0: int, n: int, out: list[str]) -> None:
+    w = (b2 << 16) | (b1 << 8) | b0
+    i = 0
+    while i < n:
+        out.append(ITOA64[w & 63])
+        w = w >> 6
+        i = i + 1
+
+# Standard-order encoding of bytes with the bcrypt alphabet, no padding.
+def bcrypt_b64_encode(data: list[int]) -> str:
+    out: list[str] = []
+    n = len(data)
+    i = 0
+    while i < n:
+        c1 = data[i]
+        i = i + 1
+        out.append(BCRYPT_B64[c1 >> 2])
+        c1 = (c1 & 3) << 4
+        if i >= n:
+            out.append(BCRYPT_B64[c1])
+            break
+        c2 = data[i]
+        i = i + 1
+        c1 = c1 | (c2 >> 4)
+        out.append(BCRYPT_B64[c1])
+        c1 = (c2 & 15) << 2
+        if i >= n:
+            out.append(BCRYPT_B64[c1])
+            break
+        c2 = data[i]
+        i = i + 1
+        c1 = c1 | (c2 >> 6)
+        out.append(BCRYPT_B64[c1])
+        out.append(BCRYPT_B64[c2 & 63])
+    return "".join(out)
+
+# Decodes exactly `nbytes` bytes from the start of `s` (bcrypt alphabet).
+# Returns [] if a character is not in the alphabet or `s` is too short.
+def bcrypt_b64_decode(s: str, nbytes: int) -> list[int]:
+    out: list[int] = []
+    n = len(s)
+    i = 0
+    while len(out) < nbytes:
+        if i + 1 >= n:
+            return []
+        c1 = bcrypt_index(s[i])
+        c2 = bcrypt_index(s[i + 1])
+        if c1 < 0 or c2 < 0:
+            return []
+        out.append(((c1 << 2) | (c2 >> 4)) & 255)
+        if len(out) >= nbytes:
+            break
+        if i + 2 >= n:
+            return []
+        c3 = bcrypt_index(s[i + 2])
+        if c3 < 0:
+            return []
+        out.append((((c2 & 15) << 4) | (c3 >> 2)) & 255)
+        if len(out) >= nbytes:
+            break
+        if i + 3 >= n:
+            return []
+        c4 = bcrypt_index(s[i + 3])
+        if c4 < 0:
+            return []
+        out.append((((c3 & 3) << 6) | c4) & 255)
+        i = i + 4
+    return out
+
+# ASCII/UTF-8 bytes of a string.
+def text_bytes(s: str) -> list[int]:
+    out: list[int] = []
+    for ch in s:
+        o = ord(ch)
+        if o < 128:
+            out.append(o)
+        elif o < 2048:
+            out.append(192 | (o >> 6))
+            out.append(128 | (o & 63))
+        elif o < 65536:
+            out.append(224 | (o >> 12))
+            out.append(128 | ((o >> 6) & 63))
+            out.append(128 | (o & 63))
+        else:
+            out.append(240 | (o >> 18))
+            out.append(128 | ((o >> 12) & 63))
+            out.append(128 | ((o >> 6) & 63))
+            out.append(128 | (o & 63))
+    return out
+
+# Characters of `s` from `start` up to (not including) the next '$' or the end.
+def field_until_dollar(s: str, start: int) -> str:
+    out: list[str] = []
+    i = start
+    while i < len(s) and s[i] != "$":
+        out.append(s[i])
+        i = i + 1
+    return "".join(out)

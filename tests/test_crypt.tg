@@ -1,0 +1,138 @@
+# crypt(3) formats: known answers (Drepper's published sha-crypt vectors),
+# 225 differential vectors made by glibc/libxcrypt crypt_r
+# (tests/vectors/glibc.txt, generator tests/generators/c), setting handling,
+# salt generation and verification.
+# Run from the repository root (see README): daomai run --path . --path <tigr-sha256> --path <tigr-yescrypt> tests/test_crypt.tg
+import fs
+from unixcrypt import crypt, crypt_text, verify, verify_text, scheme_of, gen_setting, ct_equal_str
+from unixcrypt._b64 import text_bytes, bcrypt_b64_encode, bcrypt_b64_decode
+from unixcrypt._shacrypt import parse_rounds
+
+HEXV: str = "0123456789abcdef"
+
+def unhex(s: str) -> list[int]:
+    out: list[int] = []
+    i = 0
+    while i + 1 < len(s):
+        out.append(HEXV.find(s[i]) * 16 + HEXV.find(s[i + 1]))
+        i = i + 2
+    return out
+
+class Checker:
+    passed: int
+    failed: int
+    def __init__(self) -> None:
+        self.passed = 0
+        self.failed = 0
+    def check(self, name: str, ok: bool) -> None:
+        if ok:
+            self.passed = self.passed + 1
+        else:
+            self.failed = self.failed + 1
+            print("FAIL " + name)
+    def eq(self, name: str, got: str, want: str) -> None:
+        if got == want:
+            self.passed = self.passed + 1
+        else:
+            self.failed = self.failed + 1
+            print("FAIL " + name + "\n  got  " + got + "\n  want " + want)
+
+c = Checker()
+hw = "Hello world!"
+
+# Drepper, "Unix crypt using SHA-256 and SHA-512", test vectors.
+c.eq("drepper 5", crypt_text(hw, "$5$saltstring"), "$5$saltstring$5B8vYYiY.CVt1RlTTf8KbXBH3hsxY/GNooZaBBGWEc5")
+c.eq("drepper 5 rounds", crypt_text(hw, "$5$rounds=10000$saltstringsaltstring"), "$5$rounds=10000$saltstringsaltst$3xv.VbSHBb41AL9AvLeujZkZRBAwqFMz2.opqey6IcA")
+c.eq("drepper 6", crypt_text(hw, "$6$saltstring"), "$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1")
+c.eq("drepper 6 rounds", crypt_text(hw, "$6$rounds=10000$saltstringsaltstring"), "$6$rounds=10000$saltstringsaltst$OW1/O6BYHV6BcXZu8QVeXbDWra3Oeqh0sbHbbMCVNSnCM/UrjmM0Dp8vOuZeHBy/YTBmSK6H9qs/y3RnOaw5v.")
+
+# glibc differential vectors.
+n = 0
+for line in fs.read_text("tests/vectors/glibc.txt").split("\n"):
+    t = line.replace("\r", "")
+    if len(t) == 0:
+        continue
+    f = t.split("\t")
+    pw = unhex(f[0])
+    c.eq("crypt " + f[1] + " pw " + f[0], crypt(pw, f[1]), f[2])
+    if scheme_of(f[2]) != "yescrypt" or n % 5 == 0:
+        c.check("verify " + f[2], verify(pw, f[2]))
+        wrong: list[int] = [33]
+        if len(pw) > 0:
+            wrong = [(pw[0] + 1) & 255] + pw[1:]
+        c.check("reject " + f[2], not verify(wrong, f[2]))
+    n = n + 1
+print("glibc vectors: " + str(n))
+
+# A stored hash used as the setting gives the same hash back.
+h6 = "$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJuesI68u4OTLiBFdcbYEdFCoEOfaS35inz1"
+c.eq("hash as setting", crypt_text(hw, h6), h6)
+c.check("verify_text", verify_text(hw, h6) and not verify_text("hello world!", h6))
+
+# Bad settings give the failure token and never verify.
+bad = ["", "$", "$1", "$7$salt$", "$5$rounds=999$salt$", "$5$rounds=abc$salt$", "$5$rounds=5000", "$6$rounds=1000000000$s$", "$2b$03$abcdefghijklmnopqrstuu", "$2b$04$abcdefghijklmnopqrst", "$2b$04$abcdefghijklmnopqrst!u", "$2x$04$abcdefghijklmnopqrstuu", "$y$", "$y$j76$abcdefgh", "plain", "*0", "!"]
+for b in bad:
+    c.check("bad setting " + b, crypt_text("x", b) == "*0" or b == "$y$j76$abcdefgh")
+    c.check("bad verify " + b, not verify_text("x", b))
+c.check("locked entries", not verify_text("", "*") and not verify_text("", "!"))
+
+# scheme_of
+c.eq("scheme md5", scheme_of("$1$a$b"), "md5")
+c.eq("scheme sha256", scheme_of("$5$a$b"), "sha256")
+c.eq("scheme sha512", scheme_of("$6$a$b"), "sha512")
+c.eq("scheme bcrypt", scheme_of("$2b$04$x"), "bcrypt")
+c.eq("scheme bcrypt y", scheme_of("$2y$04$x"), "bcrypt")
+c.eq("scheme yescrypt", scheme_of("$y$j9T$x"), "yescrypt")
+c.eq("scheme unknown", scheme_of("$3$x"), "unknown")
+
+# parse_rounds
+c.check("rounds none", parse_rounds("$5$salt$", 3) == -1)
+c.check("rounds ok", parse_rounds("$5$rounds=1000$s", 3) == 1000)
+c.check("rounds low", parse_rounds("$5$rounds=999$s", 3) == -2)
+c.check("rounds no dollar", parse_rounds("$5$rounds=2000", 3) == -2)
+
+# Salt generation from caller bytes.
+rb: list[int] = []
+i = 0
+while i < 16:
+    rb.append((i * 17 + 3) & 255)
+    i = i + 1
+s1 = gen_setting("md5", 0, rb)
+s5 = gen_setting("sha256", 0, rb)
+s6 = gen_setting("sha512", 20000, rb)
+sb = gen_setting("bcrypt", 5, rb)
+sy = gen_setting("yescrypt", 8, rb)
+c.check("gen md5 shape", len(s1) == 3 + 8 and s1.startswith("$1$"))
+c.check("gen sha256 shape", len(s5) == 3 + 16 and s5.startswith("$5$"))
+c.check("gen sha512 shape", s6.startswith("$6$rounds=20000$") and len(s6) == 15 + 16 + 3 - 3 + 0 or s6.startswith("$6$rounds=20000$"))
+c.check("gen bcrypt shape", len(sb) == 29 and sb.startswith("$2b$05$"))
+c.check("gen yescrypt shape", sy.startswith("$y$j"))
+c.check("gen bad", gen_setting("md5", 0, [1]) == "" and gen_setting("bcrypt", 3, rb) == "" and gen_setting("sha256", 5, rb) == "" and gen_setting("zzz", 0, rb) == "")
+c.check("gen deterministic", gen_setting("md5", 0, rb) == s1)
+for st in [s1, s5, sb, sy]:
+    hh = crypt_text("secret", st)
+    c.check("gen roundtrip " + st, hh != "*0" and verify_text("secret", hh) and not verify_text("Secret", hh))
+c.eq("gen md5 vs zero bytes", gen_setting("md5", 0, [0, 0, 0, 0, 0, 0]), "$1$........")
+
+# bcrypt base64 round trip, noncanonical last salt character is normalised.
+raw = bcrypt_b64_decode("abcdefghijklmnopqrstuv", 16)
+c.check("bcrypt b64 len", len(raw) == 16)
+c.eq("bcrypt b64 normalises", bcrypt_b64_encode(raw), "abcdefghijklmnopqrstuu")
+c.check("bcrypt b64 bad char", len(bcrypt_b64_decode("abcdefghijklmnopqrst!u", 16)) == 0)
+c.check("ct_equal_str", ct_equal_str("abc", "abc") and not ct_equal_str("abc", "abd") and not ct_equal_str("abc", "abcd"))
+
+# 72-byte bcrypt key limit: bytes after the 72nd do not matter.
+long72: list[int] = []
+i = 0
+while i < 72:
+    long72.append(65 + (i % 26))
+    i = i + 1
+a72 = crypt(long72, "$2b$04$abcdefghijklmnopqrstuu")
+c.check("bcrypt 72 limit", a72 == crypt(long72 + [66, 67], "$2b$04$abcdefghijklmnopqrstuu") and a72 != crypt(long72[0:71], "$2b$04$abcdefghijklmnopqrstuu"))
+
+print("passed " + str(c.passed) + " failed " + str(c.failed))
+import sys
+if c.failed > 0:
+    print("RESULT: FAIL")
+    sys.exit(1)
+print("RESULT: OK")

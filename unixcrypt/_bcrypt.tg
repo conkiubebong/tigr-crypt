@@ -1,0 +1,77 @@
+# bcrypt ("$2a$", "$2b$", "$2y$"). Algorithm: Provos and Mazieres 1999. Output
+# format and the 72-byte key rule as in OpenBSD, libxcrypt and Go
+# golang.org/x/crypto/bcrypt. "$2x$" (the old sign-extension bug) and "$2$" are
+# not supported.
+
+from unixcrypt._blowfish import Blowfish
+from unixcrypt._b64 import bcrypt_b64_encode, bcrypt_b64_decode, bcrypt_index
+
+# "OrpheanBeholderScryDoubt"
+MAGIC: list[int] = [
+    79, 114, 112, 104, 101, 97, 110, 66, 101, 104, 111, 108, 100, 101, 114,
+    83, 99, 114, 121, 68, 111, 117, 98, 116,
+]
+
+# 31 hash characters for password bytes, 16 raw salt bytes and the cost (4..31).
+def bcrypt_hash(pw: list[int], salt: list[int], cost: int) -> str:
+    key: list[int] = []
+    for b in pw:
+        if len(key) < 72:
+            key.append(b)
+    if len(key) < 72:
+        key.append(0)
+    bf = Blowfish()
+    bf.expand(key, salt, True)
+    rounds = 1 << cost
+    k = 0
+    while k < rounds:
+        bf.expand(key, [], False)
+        bf.expand(salt, [], False)
+        k = k + 1
+    words: list[int] = []
+    i = 0
+    while i < 24:
+        words.append((MAGIC[i] << 24) | (MAGIC[i + 1] << 16) | (MAGIC[i + 2] << 8) | MAGIC[i + 3])
+        i = i + 4
+    blk = 0
+    while blk < 6:
+        bf.lr[0] = words[blk]
+        bf.lr[1] = words[blk + 1]
+        j = 0
+        while j < 64:
+            bf.encrypt()
+            j = j + 1
+        words[blk] = bf.lr[0]
+        words[blk + 1] = bf.lr[1]
+        blk = blk + 2
+    raw: list[int] = []
+    for w in words:
+        raw.append((w >> 24) & 255)
+        raw.append((w >> 16) & 255)
+        raw.append((w >> 8) & 255)
+        raw.append(w & 255)
+    out: list[int] = []
+    i = 0
+    while i < 23:
+        out.append(raw[i])
+        i = i + 1
+    return bcrypt_b64_encode(out)
+
+# Full hash for "$2b$NN$<22 salt characters>[hash]". "" on a bad setting.
+def bcrypt_crypt(pw: list[int], setting: str) -> str:
+    if len(setting) < 29 or setting[0] != "$" or setting[1] != "2" or setting[3] != "$" or setting[6] != "$":
+        return ""
+    v = setting[2]
+    if v != "a" and v != "b" and v != "y":
+        return ""
+    c1 = ord(setting[4])
+    c2 = ord(setting[5])
+    if c1 < 48 or c1 > 57 or c2 < 48 or c2 > 57:
+        return ""
+    cost = (c1 - 48) * 10 + (c2 - 48)
+    if cost < 4 or cost > 31:
+        return ""
+    salt = bcrypt_b64_decode(setting[7:29], 16)
+    if len(salt) != 16:
+        return ""
+    return setting[0:7] + bcrypt_b64_encode(salt) + bcrypt_hash(pw, salt, cost)

@@ -4,7 +4,7 @@
   "latest": "",
   "versions": {},
   "imports": [
-    "crypt"
+    "unixcrypt"
   ],
   "verified_targets": []
 }

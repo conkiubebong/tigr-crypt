@@ -1,0 +1,140 @@
+# Unix crypt(3) password hash strings, as stored in /etc/shadow.
+#
+#   from unixcrypt import crypt, verify, gen_setting
+#
+#   h = crypt(password_bytes, "$6$rounds=5000$saltstring")   # full "$6$..." string
+#   ok = verify(password_bytes, h)                           # constant-time compare
+#   s = gen_setting("sha512", 0, random_bytes)               # setting from caller-supplied bytes
+#
+# Schemes: "$1$" md5-crypt, "$5$" sha256-crypt, "$6$" sha512-crypt,
+# "$2a$" "$2b$" "$2y$" bcrypt, "$y$" yescrypt (through tigr-yescrypt).
+# md5-crypt and the MD5/SHA-1 it rests on are LEGACY: keep them for reading old
+# entries, do not choose them for new passwords.
+#
+# Passwords are byte lists (list[int], 0..255). crypt_text / verify_text take
+# a str and hash its UTF-8 bytes. The module has no random source: salt bytes
+# come from the caller.
+
+from md5 import new_md5
+from sha2 import SHA256, SHA512
+from subtle import ct_eq_bytes
+from yescrypt_lib.format.crypt_string import yescrypt_crypt_bytes, yescrypt_make_setting
+from unixcrypt._b64 import text_bytes, b64_from_24, bcrypt_b64_encode
+from unixcrypt._md5crypt import md5_crypt
+from unixcrypt._shacrypt import sha_crypt
+from unixcrypt._bcrypt import bcrypt_crypt
+
+FAILURE: str = "*0"
+
+# "$y$params$salt" of a setting or a complete hash (drops a trailing "$hash").
+def yescrypt_setting_part(s: str) -> str:
+    dollars = 0
+    i = 0
+    while i < len(s):
+        if s[i] == "$":
+            dollars = dollars + 1
+            if dollars == 4:
+                return s[0:i]
+        i = i + 1
+    return s
+
+# "md5", "sha256", "sha512", "bcrypt", "yescrypt", or "unknown" for the string's prefix.
+def scheme_of(s: str) -> str:
+    if s.startswith("$1$"):
+        return "md5"
+    if s.startswith("$5$"):
+        return "sha256"
+    if s.startswith("$6$"):
+        return "sha512"
+    if s.startswith("$y$"):
+        return "yescrypt"
+    if len(s) >= 4 and s[0] == "$" and s[1] == "2" and s[3] == "$":
+        if s[2] == "a" or s[2] == "b" or s[2] == "y":
+            return "bcrypt"
+    return "unknown"
+
+# The full hash string for `password` and a setting (or a complete hash, whose
+# hash part is ignored). Returns "*0" for an unknown or malformed setting, as
+# glibc's crypt does.
+def crypt(password: list[int], setting: str) -> str:
+    sch = scheme_of(setting)
+    out = ""
+    if sch == "md5":
+        out = md5_crypt(password, setting)
+    elif sch == "sha256":
+        out = sha_crypt(SHA256, password, setting)
+    elif sch == "sha512":
+        out = sha_crypt(SHA512, password, setting)
+    elif sch == "bcrypt":
+        out = bcrypt_crypt(password, setting)
+    elif sch == "yescrypt":
+        out = yescrypt_crypt_bytes(password, yescrypt_setting_part(setting))
+    if out == "":
+        return FAILURE
+    return out
+
+def crypt_text(password: str, setting: str) -> str:
+    return crypt(text_bytes(password), setting)
+
+# Constant-time equality of two strings (the lengths are treated as public).
+def ct_equal_str(a: str, b: str) -> bool:
+    return ct_eq_bytes(text_bytes(a), text_bytes(b))
+
+# True when `password` hashes to `stored` (a complete crypt string). Unknown or
+# malformed `stored` is False, never an error. The final compare does not exit
+# early; the hashing itself has no timing guarantee beyond what the README says.
+def verify(password: list[int], stored: str) -> bool:
+    if len(stored) < 4 or stored[0] == "*":
+        return False
+    got = crypt(password, stored)
+    if got == FAILURE:
+        return False
+    return ct_equal_str(got, stored)
+
+def verify_text(password: str, stored: str) -> bool:
+    return verify(text_bytes(password), stored)
+
+# A setting string made from caller-supplied random bytes.
+#   scheme "md5":      6 bytes   -> "$1$" + 8 characters
+#   scheme "sha256", "sha512": 12 bytes -> 16 characters; cost = rounds (0 = default 5000, no rounds= field; else 1000..999999999)
+#   scheme "bcrypt":   16 bytes  -> 22 characters; cost = log2 rounds (4..31), "$2b$"
+#   scheme "yescrypt": 16 bytes; cost = log2 of N (r = 32, p = 1; 12 is Debian's j9T)
+# Returns "" when the scheme or cost is not valid or too few bytes were given.
+def gen_setting(scheme: str, cost: int, rbytes: list[int]) -> str:
+    out: list[str] = []
+    for rb in rbytes:
+        if rb < 0 or rb > 255:
+            return ""
+    if scheme == "md5":
+        if len(rbytes) < 6:
+            return ""
+        b64_from_24(rbytes[2], rbytes[1], rbytes[0], 4, out)
+        b64_from_24(rbytes[5], rbytes[4], rbytes[3], 4, out)
+        return "$1$" + "".join(out)
+    if scheme == "sha256" or scheme == "sha512":
+        if len(rbytes) < 12:
+            return ""
+        if cost != 0 and (cost < 1000 or cost > 999999999):
+            return ""
+        j = 0
+        while j < 12:
+            b64_from_24(rbytes[j + 2], rbytes[j + 1], rbytes[j], 4, out)
+            j = j + 3
+        prefix = "$5$"
+        if scheme == "sha512":
+            prefix = "$6$"
+        if cost != 0:
+            prefix = prefix + "rounds=" + str(cost) + "$"
+        return prefix + "".join(out)
+    if scheme == "bcrypt":
+        if len(rbytes) < 16 or cost < 4 or cost > 31:
+            return ""
+        c = str(cost)
+        if cost < 10:
+            c = "0" + c
+        return "$2b$" + c + "$" + bcrypt_b64_encode(rbytes[0:16])
+    if scheme == "yescrypt":
+        if len(rbytes) < 16 or cost < 1 or cost > 24:
+            return ""
+        return yescrypt_make_setting(cost, 32, 0, rbytes[0:16])
+    return ""

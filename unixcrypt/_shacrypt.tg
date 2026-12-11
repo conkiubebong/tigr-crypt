@@ -1,0 +1,154 @@
+# sha256-crypt ("$5$") and sha512-crypt ("$6$"): Ulrich Drepper's specification
+# "Unix crypt using SHA-256 and SHA-512" (2016 revision), as used by glibc and
+# libxcrypt. Implemented from the specification, checked against glibc output.
+
+from sha2 import Hasher, SHA256, SHA512
+from unixcrypt._b64 import b64_from_24, text_bytes, field_until_dollar
+
+ROUNDS_DEFAULT: int = 5000
+ROUNDS_MIN: int = 1000
+ROUNDS_MAX: int = 999999999
+
+# Index triples (b2, b1, b0) in output order, from the specification.
+ORDER256: list[int] = [
+    0, 10, 20, 21, 1, 11, 12, 22, 2, 3, 13, 23, 24, 4, 14,
+    15, 25, 5, 6, 16, 26, 27, 7, 17, 18, 28, 8, 9, 19, 29,
+]
+ORDER512: list[int] = [
+    0, 21, 42, 22, 43, 1, 44, 2, 23, 3, 24, 45, 25, 46, 4,
+    47, 5, 26, 6, 27, 48, 28, 49, 7, 50, 8, 29, 9, 30, 51,
+    31, 52, 10, 53, 11, 32, 12, 33, 54, 34, 55, 13, 56, 14, 35,
+    15, 36, 57, 37, 58, 16, 59, 17, 38, 18, 39, 60, 40, 61, 19,
+    62, 20, 41,
+]
+
+def repeat_to(src: list[int], n: int) -> list[int]:
+    out: list[int] = []
+    i = 0
+    while i < n:
+        out.append(src[i % len(src)])
+        i = i + 1
+    return out
+
+# The hash part (43 or 86 characters). kind is SHA256 or SHA512 (sha2 ids).
+def sha_crypt_hash(kind: int, pw: list[int], salt: list[int], rounds: int) -> str:
+    h = Hasher(kind)
+    hl = h.digest_size
+    h.update(pw)
+    h.update(salt)
+    h.update(pw)
+    b = h.finalize()
+    h.reset()
+    h.update(pw)
+    h.update(salt)
+    n = len(pw)
+    while n > hl:
+        h.update(b)
+        n = n - hl
+    h.update_range(b, 0, n)
+    n = len(pw)
+    while n > 0:
+        if (n & 1) != 0:
+            h.update(b)
+        else:
+            h.update(pw)
+        n = n >> 1
+    a = h.finalize()
+    # P: the password repeated to its own length, from the hash of len(pw) copies of it.
+    h.reset()
+    i = 0
+    while i < len(pw):
+        h.update(pw)
+        i = i + 1
+    p: list[int] = []
+    if len(pw) > 0:
+        p = repeat_to(h.finalize(), len(pw))
+    # S: the salt repeated to its own length, from 16 + a[0] copies of it.
+    h.reset()
+    i = 0
+    while i < 16 + a[0]:
+        h.update(salt)
+        i = i + 1
+    s: list[int] = []
+    if len(salt) > 0:
+        s = repeat_to(h.finalize(), len(salt))
+    else:
+        h.reset()
+    r = 0
+    while r < rounds:
+        h.reset()
+        if (r & 1) != 0:
+            h.update(p)
+        else:
+            h.update(a)
+        if r % 3 != 0:
+            h.update(s)
+        if r % 7 != 0:
+            h.update(p)
+        if (r & 1) != 0:
+            h.update(a)
+        else:
+            h.update(p)
+        a = h.finalize()
+        r = r + 1
+    out: list[str] = []
+    if kind == SHA256:
+        j = 0
+        while j < 30:
+            b64_from_24(a[ORDER256[j]], a[ORDER256[j + 1]], a[ORDER256[j + 2]], 4, out)
+            j = j + 3
+        b64_from_24(0, a[31], a[30], 3, out)
+    else:
+        j = 0
+        while j < 63:
+            b64_from_24(a[ORDER512[j]], a[ORDER512[j + 1]], a[ORDER512[j + 2]], 4, out)
+            j = j + 3
+        b64_from_24(0, 0, a[63], 2, out)
+    return "".join(out)
+
+# Parses "rounds=N$" at position pos. Returns -1 when there is no rounds field,
+# -2 when the field is malformed or out of range, otherwise N.
+def parse_rounds(setting: str, pos: int) -> int:
+    if len(setting) < pos + 7 or setting[pos:pos + 7] != "rounds=":
+        return -1
+    i = pos + 7
+    v = 0
+    nd = 0
+    while i < len(setting) and ord(setting[i]) >= 48 and ord(setting[i]) <= 57:
+        v = v * 10 + ord(setting[i]) - 48
+        nd = nd + 1
+        if nd > 10:
+            return -2
+        i = i + 1
+    if nd == 0 or i >= len(setting) or setting[i] != "$":
+        return -2
+    if v < ROUNDS_MIN or v > ROUNDS_MAX:
+        return -2
+    return v
+
+# Full string for "$5$[rounds=N$]salt[$...]" or the "$6$" form; "" on a bad setting.
+# Rounds outside 1000..999999999 are refused (libxcrypt behavior; glibc's own
+# crypt would clamp them).
+def sha_crypt(kind: int, pw: list[int], setting: str) -> str:
+    prefix = "$5$"
+    if kind == SHA512:
+        prefix = "$6$"
+    if len(setting) < 3 or setting[0:3] != prefix:
+        return ""
+    rounds = parse_rounds(setting, 3)
+    if rounds == -2:
+        return ""
+    pos = 3
+    explicit = ""
+    if rounds == -1:
+        rounds = ROUNDS_DEFAULT
+    else:
+        explicit = "rounds=" + str(rounds) + "$"
+        pos = pos + 7
+        while setting[pos] != "$":
+            pos = pos + 1
+        pos = pos + 1
+    salt = field_until_dollar(setting, pos)
+    if len(salt) > 16:
+        salt = salt[0:16]
+    return prefix + explicit + salt + "$" + sha_crypt_hash(kind, pw, text_bytes(salt), rounds)
