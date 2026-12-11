@@ -4,7 +4,15 @@ Unix `crypt(3)` password hash strings for Tigr, the formats an operating system'
 
 ## Capabilities
 
-Install with `daomai install tigr-crypt`. Import name: `unixcrypt`. Dependencies: `tigr-sha256` (md5, sha2, subtle) and `tigr-yescrypt` (for `$y$`). Verified targets: Windows x64 and Linux x64 (native build, run in WSL Debian).
+Install in the consumer project directory (`daomai install` does not fetch dependencies, so list them):
+
+```sh
+daomai install tigr-sha256-0.3.0
+daomai install tigr-yescrypt-0.2.0
+daomai install tigr-crypt
+```
+
+Import name: `unixcrypt`. Dependencies: `tigr-sha256` (md5, sha2, subtle) and `tigr-yescrypt` (for `$y$`). Verified targets: Windows x64 and Linux x64 (native build, run in WSL Debian).
 
 | Task | Public API | Source owner |
 | --- | --- | --- |
