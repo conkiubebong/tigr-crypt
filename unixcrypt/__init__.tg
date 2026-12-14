@@ -82,7 +82,7 @@ def ct_equal_str(a: str, b: str) -> bool:
 
 # True when `password` hashes to `stored` (a complete crypt string). Unknown or
 # malformed `stored` is False, never an error. The final compare does not exit
-# early; the hashing itself has no timing guarantee beyond what the README says.
+# early; the hashing itself has no timing guarantee beyond what crypt/docs/security.md says.
 def verify(password: list[int], stored: str) -> bool:
     if len(stored) < 4 or stored[0] == "*":
         return False

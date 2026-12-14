@@ -2,7 +2,7 @@
 # 225 differential vectors made by glibc/libxcrypt crypt_r
 # (tests/vectors/glibc.txt, generator tests/generators/c), setting handling,
 # salt generation and verification.
-# Run from the repository root (see README): daomai run --path . --path <tigr-sha256> --path <tigr-yescrypt> tests/test_crypt.tg
+# Run from the repository root (see crypt/docs/development.md): daomai run --path . --path <tigr-sha256> --path <tigr-yescrypt> tests/test_crypt.tg
 import fs
 from unixcrypt import crypt, crypt_text, verify, verify_text, scheme_of, gen_setting, ct_equal_str
 from unixcrypt._b64 import text_bytes, bcrypt_b64_encode, bcrypt_b64_decode

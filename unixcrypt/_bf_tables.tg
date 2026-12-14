@@ -1,6 +1,6 @@
 # Blowfish initial P-array and S-boxes (the hexadecimal digits of pi).
 # Copied from golang.org/x/crypto v0.61.0 blowfish/const.go (BSD-3-Clause,
-# Copyright The Go Authors; see LICENSE-UPSTREAM). Each box has 256 words.
+# Copyright The Go Authors; see crypt/LICENSE-UPSTREAM). Each box has 256 words.
 
 BF_S0: list[int] = [
     0xd1310ba6, 0x98dfb5ac, 0x2ffd72db, 0xd01adfb7, 0xb8e1afed, 0x6a267e96, 0xba7c9045, 0xf12c7f99,

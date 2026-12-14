@@ -2,7 +2,7 @@
 
 **tigr-crypt**: Unix crypt(3) password hash strings (md5-crypt, sha256/sha512-crypt, bcrypt, yescrypt verification).
 
-- Distribution: `tigr-crypt`. Import name: `unixcrypt`.
+- Distribution: `tigr-crypt`. Imports: `unixcrypt` (implementation; the one released versions declare) and `crypt` (re-exports the same API).
 - Dependencies: `tigr-sha256` (imports `md5`, `sha2`, `subtle`), `tigr-yescrypt` (imports `yescrypt_lib.format.crypt_string`).
 
 ## Capabilities
@@ -18,6 +18,9 @@
 
 ## Source ownership
 
+- `crypt/__init__.tg`: re-export of the public API of `unixcrypt`.
+- `crypt/docs/`: user documentation.
+- `tests/`: test, vectors, generators, benchmark (`tests/benchmarks/`).
 - `unixcrypt/__init__.tg`: dispatch and public API; imports the private modules, `md5`, `sha2`, `subtle`, `yescrypt_lib`.
 - `unixcrypt/_md5crypt.tg`, `_shacrypt.tg`, `_bcrypt.tg`: one scheme each.
 - `unixcrypt/_blowfish.tg`, `_bf_tables.tg`: cipher state and constants.
