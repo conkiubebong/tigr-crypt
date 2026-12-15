@@ -1,7 +1,7 @@
 {
   "name": "tigr_crypt",
   "description": "Unix crypt(3) password hash strings: md5-crypt, sha256-crypt, sha512-crypt, bcrypt, yescrypt verification, constant-time compare",
-  "latest": "v0.1.2",
+  "latest": "v0.2.0",
   "versions": {
     "v0.1.0": {
       "url": "https://github.com/conkiubebong/tigr-crypt/releases/download/v0.1.0/tigr-crypt-v0.1.0.zip",
@@ -29,6 +29,15 @@
         "tigr-sha256": "v0.3.0",
         "tigr-yescrypt": "v0.2.0"
       }
+    },
+    "v0.2.0": {
+      "url": "https://github.com/conkiubebong/tigr_crypt/releases/download/v0.2.0/tigr_crypt-v0.2.0.zip",
+      "sha256": "5a998251d7bf4e13455099066a255b4b3de39de3de9341c60b49720c37b88ef4",
+      "date": "2026-12-15",
+      "dependencies": {
+        "tigr_sha256": "v0.4.0",
+        "tigr_yescrypt": "v0.3.0"
+      }
     }
   },
   "imports": [
@@ -36,7 +45,6 @@
     "unixcrypt"
   ],
   "verified_targets": [
-    "windows-x64",
-    "linux-x64"
+    "windows-x64"
   ]
 }
