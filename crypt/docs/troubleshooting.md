@@ -19,7 +19,7 @@ A `str` password is hashed as UTF-8. If the hash was made from another encoding,
 
 ## Module not found
 
-Install the dependencies too: `tigr-sha256` and `tigr-yescrypt` ([install commands](../../README.md#install)). If `from crypt import ...` is not found with an installed release, import `unixcrypt` instead.
+Install the dependencies too: `tigr_sha256` and `tigr_yescrypt` ([install commands](../../README.md#install)). If `from crypt import ...` is not found with an installed release, import `unixcrypt` instead.
 
 ## Tests or programs are slow
 

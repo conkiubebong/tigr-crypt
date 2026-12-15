@@ -6,7 +6,7 @@ md5-crypt and the MD5 behind it are legacy: use them to read old entries, not fo
 
 ## Constant time: what is and is not claimed
 
-- `verify` recomputes the whole string and compares it with the stored one, the same code path for every scheme. The comparison (`subtle.ct_eq_bytes` from `tigr-sha256`) has no early exit and no branch on secret data in the source. The length of the string is treated as public.
+- `verify` recomputes the whole string and compares it with the stored one, the same code path for every scheme. The comparison (`subtle.ct_eq_bytes` from `tigr_sha256`) has no early exit and no branch on secret data in the source. The length of the string is treated as public.
 - The hash functions use data-independent loops, but Tigr gives no guarantee about the machine code, and no timing was measured on hardware.
 - bcrypt's S-box lookups are indexed by secret data by design, as in every software Blowfish, so cache timing is out of scope.
 - Passwords are not wiped from memory.

@@ -1,9 +1,9 @@
 # Module map
 
-**tigr-crypt**: Unix crypt(3) password hash strings (md5-crypt, sha256/sha512-crypt, bcrypt, yescrypt verification).
+**tigr_crypt**: Unix crypt(3) password hash strings (md5-crypt, sha256/sha512-crypt, bcrypt, yescrypt verification).
 
-- Distribution: `tigr-crypt`. Imports: `unixcrypt` (implementation; the one released versions declare) and `crypt` (re-exports the same API).
-- Dependencies: `tigr-sha256` (imports `md5`, `sha2`, `subtle`), `tigr-yescrypt` (imports `yescrypt_lib.format.crypt_string`).
+- Distribution: `tigr_crypt`. Imports: `unixcrypt` (implementation; the one released versions declare) and `crypt` (re-exports the same API).
+- Dependencies: `tigr_sha256` (imports `md5`, `sha2`, `subtle`), `tigr_yescrypt` (imports `yescrypt_lib.format.crypt_string`).
 
 ## Capabilities
 

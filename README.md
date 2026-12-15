@@ -1,4 +1,4 @@
-# tigr-crypt
+# tigr_crypt
 
 Unix `crypt(3)` password hash strings for Tigr, the formats found in `/etc/shadow`: md5-crypt, sha256-crypt, sha512-crypt, bcrypt and yescrypt. Verification with a constant-time string compare, and salt generation from bytes you supply. Tested on Windows x64 and Linux x64.
 
@@ -7,9 +7,9 @@ Unix `crypt(3)` password hash strings for Tigr, the formats found in `/etc/shado
 `daomai install` does not fetch dependencies, so install all three in your project directory:
 
 ```sh
-daomai install tigr-sha256-0.3.0
-daomai install tigr-yescrypt-0.2.0
-daomai install tigr-crypt
+daomai install tigr_sha256-0.4.0
+daomai install tigr_yescrypt-0.2.0
+daomai install tigr_crypt
 ```
 
 ## Quick start

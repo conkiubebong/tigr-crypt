@@ -7,7 +7,7 @@
 #   s = gen_setting("sha512", 0, random_bytes)               # setting from caller-supplied bytes
 #
 # Schemes: "$1$" md5-crypt, "$5$" sha256-crypt, "$6$" sha512-crypt,
-# "$2a$" "$2b$" "$2y$" bcrypt, "$y$" yescrypt (through tigr-yescrypt).
+# "$2a$" "$2b$" "$2y$" bcrypt, "$y$" yescrypt (through tigr_yescrypt).
 # md5-crypt and the MD5/SHA-1 it rests on are LEGACY: keep them for reading old
 # entries, do not choose them for new passwords.
 #

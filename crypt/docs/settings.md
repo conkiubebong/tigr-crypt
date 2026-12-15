@@ -15,7 +15,7 @@ A setting is the part of a hash string that names the scheme, the cost and the s
 - **md5-crypt:** the salt is cut to 8 characters.
 - **sha-crypt:** the salt is cut to 16 characters. Without `rounds=` 5000 rounds are used. `rounds=N` accepts 1000 to 999999999 and is kept in the output, also when N is 5000. A value outside the range gives `*0`, as libxcrypt does; glibc's own `crypt` clamps it instead.
 - **bcrypt:** cost is two digits, 04 to 31; the salt is 22 characters from `./A-Za-z0-9`. The last salt character carries only 4 bits, so the output may show a different last character than the input. The key is the password plus a NUL byte, cut to 72 bytes: bytes after the 72nd have no effect. `$2a$`, `$2b$` and `$2y$` are computed the same way. `$2x$` and `$2$` are not supported.
-- **yescrypt:** flavor `j` only (`$y$j9T$` is Debian's default), one lane (`p` = 1), no hash upgrades (`g` = 0), no ROM, and at most 64 MiB of memory (`128 * r * N`). Anything else gives `*0`. The computation is done by `tigr-yescrypt`.
+- **yescrypt:** flavor `j` only (`$y$j9T$` is Debian's default), one lane (`p` = 1), no hash upgrades (`g` = 0), no ROM, and at most 64 MiB of memory (`128 * r * N`). Anything else gives `*0`. The computation is done by `tigr_yescrypt`.
 
 ## Making a new setting
 

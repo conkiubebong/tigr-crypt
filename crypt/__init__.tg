@@ -1,4 +1,4 @@
-# Unix crypt(3) password hash strings: the public API of tigr-crypt.
+# Unix crypt(3) password hash strings: the public API of tigr_crypt.
 #
 #   from crypt import crypt, verify, gen_setting
 #

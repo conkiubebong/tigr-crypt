@@ -10,7 +10,7 @@
 
 ## Tests
 
-With `tigr-sha256` and `tigr-yescrypt` next to the checkout (or given with `-Sha256` and `-Yescrypt`):
+With `tigr_sha256` and `tigr_yescrypt` next to the checkout (or given with `-Sha256` and `-Yescrypt`):
 
 ```sh
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/run_tests.ps1 -Daomai path\to\daomai.exe

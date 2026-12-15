@@ -1,5 +1,5 @@
 # Timing of one hash per scheme. Build with --release and run:
-#   daomai build tests/benchmarks/bench_crypt.tg --path . --path <tigr-sha256> --path <tigr-yescrypt> --release -o bench_crypt.exe
+#   daomai build tests/benchmarks/bench_crypt.tg --path . --path <tigr_sha256> --path <tigr_yescrypt> --release -o bench_crypt.exe
 import time
 from unixcrypt import crypt_text
 

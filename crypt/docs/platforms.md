@@ -21,5 +21,5 @@ One run of [`tests/benchmarks/bench_crypt.tg`](../../tests/benchmarks/bench_cryp
 To measure on your machine, from the repository root:
 
 ```sh
-daomai build tests/benchmarks/bench_crypt.tg --path . --path <tigr-sha256> --path <tigr-yescrypt> --release -o bench_crypt.exe
+daomai build tests/benchmarks/bench_crypt.tg --path . --path <tigr_sha256> --path <tigr_yescrypt> --release -o bench_crypt.exe
 ```

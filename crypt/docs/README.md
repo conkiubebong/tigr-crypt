@@ -1,4 +1,4 @@
-# tigr-crypt documentation
+# tigr_crypt documentation
 
 | Page | Read it for |
 |---|---|
