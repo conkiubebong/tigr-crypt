@@ -1,6 +1,10 @@
 {
   "name": "tigr_crypt",
   "description": "Unix crypt(3) password hash strings: md5-crypt, sha256-crypt, sha512-crypt, bcrypt, yescrypt verification, constant-time compare",
+  "summary": "Unix crypt(3) password hash strings (md5-crypt, sha256/512-crypt, bcrypt, yescrypt) with generation, verification and constant-time compare.",
+  "domain": "crypto",
+  "use_when": "Verify or create /etc/shadow-style password hashes; for new password storage prefer Argon2 in tigr_argon2.",
+  "keywords": ["crypt", "shadow", "bcrypt", "sha512-crypt", "md5-crypt", "yescrypt", "password hash"],
   "latest": "v0.2.0",
   "versions": {
     "v0.1.0": {
